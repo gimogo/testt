@@ -2,6 +2,7 @@ use colored::Colorize;
 use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::path::PathBuf;
 
 pub enum SetupResult {
     Anonymous,
@@ -15,10 +16,21 @@ pub struct UserConfig {
     pub user_id: Option<String>,
 }
 
+fn project_dirs() -> ProjectDirs {
+    ProjectDirs::from("xyz", "nexus", "cli").expect("Failed to determine config directory")
+}
+
+fn config_path() -> PathBuf {
+    project_dirs().config_dir().join("user.json")
+}
+
+fn print_error(message: &str) {
+    println!("{}", message.red());
+}
+
 fn save_node_id(node_id: &str) -> std::io::Result<()> {
-    let proj_dirs =
-        ProjectDirs::from("xyz", "nexus", "cli").expect("Failed to determine config directory");
-    let config_path = proj_dirs.config_dir().join("user.json");
+    let proj_dirs = project_dirs();
+    let config_path = config_path();
 
     let config = UserConfig {
         node_id: node_id.to_string(),
@@ -33,9 +45,7 @@ fn save_node_id(node_id: &str) -> std::io::Result<()> {
 }
 
 pub async fn run_initial_setup() -> SetupResult {
-    let proj_dirs =
-        ProjectDirs::from("xyz", "nexus", "cli").expect("Failed to determine config directory");
-    let config_path = proj_dirs.config_dir().join("user.json");
+    let config_path = config_path();
 
     // Cek apakah ada konfigurasi yang sudah tersimpan
     if config_path.exists() {
@@ -48,12 +58,12 @@ pub async fn run_initial_setup() -> SetupResult {
                     return SetupResult::Connected(user_config.node_id);
                 }
                 Err(e) => {
-                    println!("{}", format!("Failed to parse config file: {}", e).red());
+                    print_error(&format!("Failed to parse config file: {}", e));
                     return SetupResult::Invalid;
                 }
             },
             Err(e) => {
-                println!("{}", format!("Failed to read config file: {}", e).red());
+                print_error(&format!("Failed to read config file: {}", e));
                 return SetupResult::Invalid;
             }
         }
@@ -66,17 +76,15 @@ pub async fn run_initial_setup() -> SetupResult {
     match save_node_id(&node_id) {
         Ok(_) => SetupResult::Connected(node_id),
         Err(e) => {
-            println!("{}", format!("Failed to save node ID: {}", e).red());
+            print_error(&format!("Failed to save node ID: {}", e));
             SetupResult::Invalid
         }
     }
 }
 
 pub fn clear_user_config() -> std::io::Result<()> {
-    let proj_dirs =
-        ProjectDirs::from("xyz", "nexus", "cli").expect("Failed to determine config directory");
-    let config_path = proj_dirs.config_dir().join("user.json");
-    
+    let config_path = config_path();
+
     if config_path.exists() {
         fs::remove_file(config_path)?;
         println!("User configuration cleared successfully!");
